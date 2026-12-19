@@ -8,6 +8,7 @@
 import { useEffect, useRef } from 'react'
 import { useUiStore } from '../store/ui-store'
 import { useEconomyStore } from '../store/economy-store'
+import { useFlagsStore } from '../store/flags-store'
 import { getPlatform, initPlatform, isEconomyAvailable } from '../platform'
 import { getInitDonePromise } from '../platform/sdk'
 import { applyDebugTokensGrant, installEconomyDebugHelper } from '../platform/debug-mode'
@@ -77,6 +78,10 @@ export function useYandexInit(localModalOpen = false): void {
       if (!ok) {
         console.warn('[App] Platform init returned false — running in clean mode')
       }
+      // Remote Config (флаги и эксперименты): один запрос на старте (ysdk.getFlags).
+      // До загрузки экономики — промо-флаги уже действуют на доступ к аренде и подписке.
+      await useFlagsStore.getState().load()
+      if (disposed) return
       // UB5-2: с экономикой (SDK) правая панель шире (240 px) — CSS `:root[data-economy]`;
       // без SDK вёрстка как в main (200 px)
       document.documentElement.toggleAttribute('data-economy', isEconomyAvailable())

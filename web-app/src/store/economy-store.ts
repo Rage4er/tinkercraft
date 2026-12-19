@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { getPlatform, isEconomyAvailable } from '../platform'
+import { isPromoAllShapesFree, isPromoPremiumFree, useFlagsStore } from './flags-store'
 import {
   ECONOMY_COSTS,
   ECONOMY_RENTALS,
@@ -1087,6 +1088,8 @@ export const useEconomyStore = create<EconomyState>()(
       /** Read-only проверка подписки (без мутации, для selector-ов) */
       // P0-2: expiry по серверному времени (перевод часов не продлевает подписку)
       hasActiveSubscriptionRO: () => {
+        // PROMO (Remote Config): «День Premium бесплатно» — подписка активна в окне промо
+        if (isPromoPremiumFree(serverTimeNow())) return true
         const state = get()
         if (!state.activeSubscription) return false
         if (state.subscriptionExpiresAt && serverTimeNow() > state.subscriptionExpiresAt) {
@@ -1097,6 +1100,8 @@ export const useEconomyStore = create<EconomyState>()(
       /** Mutating проверка подписки — очищает истёкшую (для render-фазы) */
       // P0-2: expiry по серверному времени
       hasActiveSubscription: () => {
+        // PROMO (Remote Config): «День Premium бесплатно» — как активная подписка
+        if (isPromoPremiumFree(serverTimeNow())) return true
         const state = get()
         if (!state.activeSubscription) return false
         if (state.subscriptionExpiresAt && serverTimeNow() > state.subscriptionExpiresAt) {
@@ -1154,6 +1159,9 @@ export const useEconomyStore = create<EconomyState>()(
       /** Read-only проверка аренды (без мутации, для selector-ов) */
       // P0-2: expiry по серверному времени
       hasRentalRO: (key: RentalKey) => {
+        // PROMO (Remote Config): «Все фигуры бесплатно» — 3D-текст и расширенная палитра;
+        // disableBanner — не фигура, промо его не отключает
+        if (key !== 'disableBanner' && isPromoAllShapesFree(serverTimeNow())) return true
         const state = get()
         const expires = state.rentals[key]
         if (!expires) return false
@@ -1163,6 +1171,8 @@ export const useEconomyStore = create<EconomyState>()(
       /** Mutating проверка аренды — очищает истёкшую (для render-фазы) */
       // P0-2: expiry по серверному времени
       hasRental: (key: RentalKey) => {
+        // PROMO (Remote Config): «Все фигуры бесплатно» (кроме disableBanner)
+        if (key !== 'disableBanner' && isPromoAllShapesFree(serverTimeNow())) return true
         const state = get()
         const expires = state.rentals[key]
         if (!expires) return false
@@ -1178,6 +1188,8 @@ export const useEconomyStore = create<EconomyState>()(
       // Без мутаций — безопасен для render-фазы и selector-ов.
       // Единственный источник истины для App.tsx (×2), LeftPanel и Toolbar.
       canUseText3dRO: () => {
+        // PROMO (Remote Config): «Все фигуры бесплатно» — 3D-текст доступен
+        if (isPromoAllShapesFree(serverTimeNow())) return true
         const state = get()
         if (state.activeSubscription) {
           if (!state.subscriptionExpiresAt || serverTimeNow() <= state.subscriptionExpiresAt) {
@@ -1196,11 +1208,8 @@ export const useEconomyStore = create<EconomyState>()(
       shouldShowBannerRO: () => {
         const state = get()
         if (!state.bannerVisible) return false
-        if (state.activeSubscription) {
-          if (!state.subscriptionExpiresAt || serverTimeNow() <= state.subscriptionExpiresAt) {
-            return false
-          }
-        }
+        // Подписка (в т.ч. PROMO «День Premium бесплатно») скрывает баннер-оффер
+        if (state.hasActiveSubscriptionRO()) return false
         const disableExpires = state.rentals.disableBanner
         if (disableExpires !== null && serverTimeNow() <= disableExpires) return false
         return true
@@ -1718,3 +1727,10 @@ export const useEconomyStore = create<EconomyState>()(
     }
   )
 )
+
+// Remote Config: при загрузке/смене флагов пересчитать селекторы экономики —
+// hasRentalRO / hasRental / canUseText3dRO / hasActiveSubscriptionRO читают флаги
+// вне состояния стора, поэтому подписка на flags-store уведомляет подписчиков.
+useFlagsStore.subscribe(() => {
+  useEconomyStore.setState({})
+})

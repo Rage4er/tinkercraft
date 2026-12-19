@@ -25,6 +25,13 @@ export interface IPlatform {
   /** Тип платформы: 'yandex' | 'clean' (для диагностики/UI). */
   getPlatformType(): string
 
+  /**
+   * Удалённая конфигурация флагов и экспериментов (Remote Config, ysdk.getFlags).
+   * Возвращает объединение defaultFlags и удалённых значений; при отсутствии SDK,
+   * ошибке или таймауте — defaultFlags (игра не должна падать из-за флагов).
+   */
+  getFlags(defaultFlags?: Record<string, string>): Promise<Record<string, string>>
+
   // LoadingAPI.ready() — сообщить платформе, что игра загрузилась (§1.2 SDK).
   // Вызывается ПОСЛЕ полной готовности вьюпорта (CSG-воркер готов),
   // с внутренним fallback-таймером на случай зависшей загрузки.

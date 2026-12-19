@@ -1128,7 +1128,8 @@ style H fill:#ff9800,stroke:#333
   - [ ] Конверсия в подписку (14 дней)
   - [ ] Медианный баланс токенов
 
-- [ ] **Флаги для промоакций:**
+- [x] **Код читает флаги** (`ysdk.getFlags({ defaultFlags })`, `store/flags-store.ts`, `docs/REMOTE_CONFIG.md`): промо-флаги действуют в окне `flag_promo_start_date`…`flag_promo_end_date`; `flag_promo_new_feature_free` и `flag_ab_test_cover_variant` читаются, но пока не влияют на геймплей
+- [ ] **Флаги для промоакций (создать в консоли Яндекс.Игр):**
   - [ ] `flag_promo_premium_free` — день Premium бесплатно
   - [ ] `flag_promo_all_shapes_free` — все фигуры бесплатно
   - [ ] `flag_promo_new_feature_free` — новая фича бесплатно

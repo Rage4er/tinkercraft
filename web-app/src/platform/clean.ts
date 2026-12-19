@@ -14,6 +14,11 @@ export const platform: IPlatform = {
     return 'clean'
   },
 
+  /** Remote Config: в clean-версии только локальные значения по умолчанию */
+  async getFlags(defaultFlags: Record<string, string> = {}) {
+    return { ...defaultFlags }
+  },
+
   async init() {
     return false
   },

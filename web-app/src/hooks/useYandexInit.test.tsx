@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
         startGameplay: vi.fn(),
         stopGameplay: vi.fn(),
         loadingReady: vi.fn(),
+        getFlags: vi.fn(async (d: Record<string, string> = {}) => ({ ...d })),
     },
 }))
 
@@ -102,6 +103,16 @@ describe('useYandexInit: Gameplay API', () => {
         document.documentElement.removeAttribute('data-economy')
         await mount()
         expect(document.documentElement.hasAttribute('data-economy')).toBe(true)
+    })
+
+    it('Remote Config: при старте запрашивает флаги с defaultFlags (ysdk.getFlags)', async () => {
+        h.platform.getFlags.mockClear()
+        await mount()
+        expect(h.platform.getFlags).toHaveBeenCalledTimes(1)
+        expect(h.platform.getFlags.mock.calls[0][0]).toMatchObject({
+            flag_promo_active: 'false',
+            flag_ab_test_cover_variant: 'A',
+        })
     })
 
     it('без модалок вызывает startGameplay', async () => {

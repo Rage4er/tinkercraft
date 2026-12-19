@@ -18,6 +18,9 @@ class YandexPlatform implements IPlatform {
   /** Таймаут getPlayer() — зависший getPlayer не должен блокировать init() */
   private static readonly GET_PLAYER_TIMEOUT_MS = 5_000
 
+  /** Таймаут getFlags() — Remote Config не должен задерживать запуск игры */
+  private static readonly GET_FLAGS_TIMEOUT_MS = 3_000
+
   /** P0-6: SDK готов только при успешной YaGames.init() */
   isYandexSdkReady(): boolean {
     return this.ysdk !== null
@@ -26,6 +29,29 @@ class YandexPlatform implements IPlatform {
   /** P0-6: тип платформы для диагностики/UI */
   getPlatformType(): string {
     return 'yandex'
+  }
+
+
+  /**
+   * Remote Config (флаги и эксперименты, ysdk.getFlags).
+   * Один запрос на старте; defaultFlags — локальный fallback, удалённые значения
+   * имеют приоритет. Ошибка/таймаут не роняют игру — возвращаются defaultFlags.
+   */
+  async getFlags(defaultFlags: Record<string, string> = {}): Promise<Record<string, string>> {
+    const fallback = { ...defaultFlags }
+    if (!this.ysdk || typeof this.ysdk.getFlags !== 'function') return fallback
+    try {
+      const flags = await withTimeout<Record<string, string>>(
+        this.ysdk.getFlags({ defaultFlags }),
+        YandexPlatform.GET_FLAGS_TIMEOUT_MS,
+        () => console.warn(`[Yandex] getFlags() timeout (${YandexPlatform.GET_FLAGS_TIMEOUT_MS}ms) — defaults`),
+      )
+      if (!flags) return fallback
+      return { ...fallback, ...flags }
+    } catch (e) {
+      console.warn('[Yandex] getFlags() failed — defaults:', e)
+      return fallback
+    }
   }
 
   async init(): Promise<boolean> {

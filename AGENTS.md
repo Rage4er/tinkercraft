@@ -14,7 +14,7 @@
 - **manifold-3d** (WASM) — CSG операции в Web Worker
 - **Zustand 5** — стейт-менеджмент
 - **Vite 6** — сборка
-- **Vitest 4** — тесты (1182 теста, 94 файла (ветка `yandex-games`, v1.4.0: 965 из `main` + экономика и SDK); `it.fails` открытых багов нет — UX-прогон 7 нашёл 0 новых, цикл закрыт; UX-AUDIT-1…10 исправлены в `fix-all`, 11…20 — в `fix-all-2`, 21…31 — в `fix-all-3`, 32…35 — в `fix-all-4`, 32-followup и 36…40 — в `fix-all-5`, 41, 42 — в `fix-all-6`)
+- **Vitest 4** — тесты (1200 тестов, 96 файлов (ветка `yandex-games`, v1.4.0: 965 из `main` + экономика и SDK); `it.fails` открытых багов нет — UX-прогон 7 нашёл 0 новых, цикл закрыт; UX-AUDIT-1…10 исправлены в `fix-all`, 11…20 — в `fix-all-2`, 21…31 — в `fix-all-3`, 32…35 — в `fix-all-4`, 32-followup и 36…40 — в `fix-all-5`, 41, 42 — в `fix-all-6`)
 - **pnpm** — пакетный менеджер
 
 ## Команды
@@ -24,7 +24,7 @@ cd web-app
 pnpm dev          # dev-сервер (порт 5000)
 pnpm build        # production-сборка
 pnpm build:itch   # чистая версия для itch.io: base './' + dist-itch + удаление sdk.js (см. NODEJS_SETUP.md)
-pnpm test         # запуск тестов (1182 теста, 94 файла)
+pnpm test         # запуск тестов (1200 тестов, 96 файлов)
 pnpm typecheck    # tsc --noEmit
 pnpm verify       # полная проверка: typecheck + test + build + build:yandex
 pnpm e2e:smoke    # дымовой тест в браузере (Playwright; нужен запущенный pnpm dev; см. web-app/e2e/helpers.mjs). В CI все e2e — job `e2e` в ci-web.yml (CI-E2E)
@@ -110,6 +110,7 @@ User Input → App.tsx (UI) → document-store.ts (Zustand) → worker-client.ts
 | `src/store/document-store.ts` | Zustand store — действия (create), 500 строк |
 | `src/store/ui-store.ts` | Zustand store — UI state (gizmo, theme, camera, modals, etc.) |
 | `src/store/economy-store.ts` | Экономика: токены, подписки, аренда 24ч, квесты, кэшбэк |
+| `src/store/flags-store.ts` | Remote Config Яндекс.Игр (`ysdk.getFlags({ defaultFlags })`): `DEFAULT_FLAGS`, `load`/`getFlag`, промо-хелперы (`promoActive`, `promoAllShapesFree`, `promoPremiumFree`, `promoNewFeatureFree`, `abCoverVariant`); подписка пересчитывает селекторы экономики (`docs/REMOTE_CONFIG.md`) |
 | `src/store/economy-config.ts` | Конфиг экономики (тарифы, лимиты, кулдауны) |
 | `src/store/economy-ui-config.ts` | Конфиг UI экономики (видимость элементов) |
 | `src/store/helpers.ts` | Утилиты store (extractAndCenter, extractAndCenterGetAABB, computeAABB, makeObject, nextId, colorForIndex; `computeWorldAABB` — мировая рамка по реальной геометрии с полным TRS (вершины; без вершин — OBB `obbCorners`/`obbWorldAABB` из `localParamsBox`, ALIGN-REVIT), `worldVerticesAABB`, `solveAlignDeltas` — решатель выравнивания, общий для `alignSelected` и re-solve 9.5.2; `solvePlaneAlignDelta`/`worldProjectionRange`/`axisPlane` — выравнивание грани по плоскости (ALIGN-UI-REVIT); `solvePlaneAlignTransform` — то же с поворотом непараллельной плоской грани на месте (вокруг центра тела `alignRotationCenter`: у примитивов — опорная точка, UX-AUDIT-32-followup; у CSG — центр рамки, UX-AUDIT-41), `isSmoothSurfaceAt` — грань гладкой поверхности (порог = затенению), `eulerXYZFromMatrix` (UX-AUDIT-32), `continuousEuler` — углы в записи, ближайшей к прежним (дельта шага в ±180°; выравнивание и гизмо, UX-AUDIT-42); `faceToLocal`/`faceToWorld` — грань в системе объекта и обратно, `solvePlaneAlignMove` — решение шага выравнивания по плоскости (живое `alignToPlane` и каскад, ALIGN-PLANE-RESOLVE); `extrudeSlab` — плита extrude по мировой рамке базы, 9.5.4) |
@@ -192,7 +193,7 @@ User Input → App.tsx (UI) → document-store.ts (Zustand) → worker-client.ts
 | `src/io/legacy-fillet.ts` | Миграция старых проектов со скруглением: вырезает шаги `fillet`, снимает `filletRadius`, перенумеровывает `edit_step` (вызывается при всех загрузках в сторе) |
 | `src/io/legacy-text3d.ts` | (yandex-games) 3D-текст старых проектов: шаг `text3d` (до v1.4.0) → `import_mesh` с `text`, как в main (`migrateLegacyText3d`; в `document-store.migrateLoaded` — при всех загрузках, `.3dtc` / `.doodle` принимают тип `text3d`) |
 | **Platform (yandex-games ветка)** | |
-| `src/platform/index.ts` | Абстракция платформы (clean / yandex) |
+| `src/platform/index.ts` | Абстракция платформы (clean / yandex); `getFlags(defaultFlags)` — Remote Config (`ysdk.getFlags`, fallback `defaultFlags`, таймаут 3 с) |
 | `src/components/EconomyPanel.tsx` | Панель экономики (токены, бонус, квесты, аренда, подписки) + `EconomyModeSection` (мини-HUD и режим экономики в правой панели) + хук `useEconomyModeReset`. Вынесено из `PropertiesPanel.tsx` (рефакторинг Y.1) |
 | `src/components/EconomyOverlays.tsx` | Онбординг, модалка аренды, модалки экспорта/импорта STL (флаги в `ui-store`). Вынесено из `App.tsx` (Y.5) |
 | `src/store/economy-integration.ts` | Экономические врезки `document-store` (квесты, токен за действие, `settleExport` — кэшбэк/хэш/квесты при экспорте STL). Явные вызовы, без подписок (Y.3) |
@@ -337,7 +338,8 @@ User Input → App.tsx (UI) → document-store.ts (Zustand) → worker-client.ts
 - Квесты: 3/день (1 лёгкое + 1 среднее + 1 сложное), сброс в полночь, прогресс по триггерам
 - Аренда 24ч: отсчёт от момента покупки (не до полуночи)
 - Clean-версия: вся экономика отключена, всё бесплатно
-- Тесты: `economy-config.test.ts` (26 тестов: `calculateCashbackV2`, `calculateCashbackBreakdown`, `countSceneObjects`, `scanForCashback`), `economy-store.test.ts` (76 тестов)
+- Тесты: `economy-config.test.ts` (26 тестов: `calculateCashbackV2`, `calculateCashbackBreakdown`, `countSceneObjects`, `scanForCashback`), `economy-store.test.ts` (80 тестов)
+- Remote Config (флаги и эксперименты): `flags-store.ts` + `platform.getFlags`; промо-флаги `flag_promo_*` (см. `docs/REMOTE_CONFIG.md`)
 
 ## Известные ограничения (не баги)
 

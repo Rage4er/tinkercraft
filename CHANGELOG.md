@@ -9,6 +9,11 @@
 
 ## [Unreleased]
 
+### Added
+- **Remote Config (флаги и эксперименты):** `ysdk.getFlags({ defaultFlags })` с локальным fallback — `platform.getFlags` (`platform/types.ts`, `clean.ts`, `yandex.ts`; таймаут 3 с, ошибка/старый SDK → `defaultFlags`), стор `store/flags-store.ts` (`DEFAULT_FLAGS`, `load`, `getFlag`, промо-хелперы), загрузка на старте в `useYandexInit` до экономики; при смене флагов селекторы экономики пересчитываются.
+- **Промо-флаги в экономике:** `flag_promo_active` + `flag_promo_all_shapes_free` (3D-текст и расширенная палитра без аренды), `flag_promo_premium_free` (подписка активна в окне промо, баннер-оффер скрыт), окно `flag_promo_start_date`…`flag_promo_end_date` по серверному времени (дата без времени — до конца суток UTC); `flag_promo_new_feature_free` и `flag_ab_test_cover_variant` читаются (`docs/REMOTE_CONFIG.md`).
+- Тесты: `platform/flags.test.ts` (5), `store/flags-store.test.ts` (8), `economy-store.test.ts` +4, `useYandexInit.test.tsx` +1 — **1200 тестов, 96 файлов**.
+
 ### Fixed
 - **Smoke SDK (`e2e/yandex-sdk-smoke.mjs`), пункт 7 «Квесты»:** ожидаемая награда при сохранении считала все выполненные задания дня, а уже начисленные при экспорте (`settleExport` тоже вызывает `commitQuests`) повторно не начисляются — тест падал на наборах заданий, где лёгкое выполнялось до экспорта. Теперь ожидание — выполненные и ещё не начисленные (`todayQuestsCompleted`). Приложение не менялось; на сборке v1.4.0 — 7/7
 

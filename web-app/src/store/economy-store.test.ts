@@ -31,6 +31,7 @@ const h = vi.hoisted(() => {
         showBannerAdv: vi.fn(async () => ({ stickyAdvIsShowing: false })),
         hideBannerAdv: vi.fn(async () => ({ stickyAdvIsShowing: false })),
         getBannerAdvStatus: vi.fn(async () => ({ stickyAdvIsShowing: false })),
+        getFlags: vi.fn(async (d: Record<string, string> = {}) => ({ ...d })),
         dispose: vi.fn(),
     }
     return {
@@ -58,6 +59,7 @@ vi.mock('../platform/server-time', () => ({
 
 // Импорты — ПОСЛЕ vi.mock (vitest поднимает моки)
 import { useEconomyStore, sanitizeEconomyData, createExportHash, MAX_TOKENS, countSceneObjects, emptyAdRewards, type AdRewardKind } from './economy-store'
+import { useFlagsStore, DEFAULT_FLAGS } from './flags-store'
 import { LIMITS } from './economy-config'
 import type { TinkerCraftOperation, SceneObject } from '../csg/types'
 
@@ -1415,5 +1417,64 @@ describe('buyRental при активной подписке (UB5-1)', () => {
         expect(res.ok).toBe(true)
         expect(useEconomyStore.getState().tokens).toBe(3000 - 50)
         expect(h.platform.hideBannerAdv).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('Remote Config: промо-флаги (economy)', () => {
+    beforeEach(() => {
+        useFlagsStore.getState().reset()
+    })
+    const setFlags = (patch: Record<string, string>) => {
+        useFlagsStore.setState({ flags: { ...DEFAULT_FLAGS, ...patch }, loaded: true })
+    }
+
+    it('all_shapes_free: 3D-текст и расширенная палитра доступны, баннер — нет', () => {
+        setFlags({ flag_promo_active: 'true', flag_promo_all_shapes_free: 'true' })
+        const s = useEconomyStore.getState()
+        expect(s.hasRentalRO('text3d')).toBe(true)
+        expect(s.hasRentalRO('extendedPalette')).toBe(true)
+        expect(s.hasRental('text3d')).toBe(true)
+        expect(s.hasRentalRO('disableBanner')).toBe(false)
+        expect(s.hasRental('disableBanner')).toBe(false)
+        expect(s.canUseText3dRO()).toBe(true)
+    })
+
+    it('premium_free: подписка активна и баннер скрыт; после сброса флагов — как было', () => {
+        useEconomyStore.setState({ bannerVisible: true, activeSubscription: null, subscriptionExpiresAt: null })
+        setFlags({ flag_promo_active: 'true', flag_promo_premium_free: 'true' })
+        let s = useEconomyStore.getState()
+        expect(s.hasActiveSubscriptionRO()).toBe(true)
+        expect(s.hasActiveSubscription()).toBe(true)
+        expect(s.shouldShowBannerRO()).toBe(false)
+        useFlagsStore.getState().reset()
+        s = useEconomyStore.getState()
+        expect(s.hasActiveSubscriptionRO()).toBe(false)
+        expect(s.shouldShowBannerRO()).toBe(true)
+    })
+
+    it('окно промо по серверному времени: до start и после end не действует', () => {
+        const t = h.getCachedServerTime()!
+        setFlags({
+            flag_promo_active: 'true',
+            flag_promo_all_shapes_free: 'true',
+            flag_promo_premium_free: 'true',
+            flag_promo_start_date: String(t + 60_000),
+            flag_promo_end_date: String(t + 120_000),
+        })
+        expect(useEconomyStore.getState().canUseText3dRO()).toBe(false)
+        expect(useEconomyStore.getState().hasActiveSubscriptionRO()).toBe(false)
+        h.setServerTime(t + 90_000)
+        expect(useEconomyStore.getState().canUseText3dRO()).toBe(true)
+        expect(useEconomyStore.getState().hasActiveSubscriptionRO()).toBe(true)
+        h.setServerTime(t + 180_000)
+        expect(useEconomyStore.getState().canUseText3dRO()).toBe(false)
+        expect(useEconomyStore.getState().hasActiveSubscriptionRO()).toBe(false)
+    })
+
+    it('flag_promo_active=false — подфлаги не действуют', () => {
+        setFlags({ flag_promo_all_shapes_free: 'true', flag_promo_premium_free: 'true' })
+        expect(useEconomyStore.getState().canUseText3dRO()).toBe(false)
+        expect(useEconomyStore.getState().hasRentalRO('extendedPalette')).toBe(false)
+        expect(useEconomyStore.getState().hasActiveSubscriptionRO()).toBe(false)
     })
 })
